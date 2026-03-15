@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>BrainScore™ – Cognitive Credit System</title>
+  <meta name="description" content="Train your brain. Track your cognitive score. Chat with Brainly. BrainScore Plus for unlimited history and more." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#dc2626" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BrainScore" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+  <style>
+    :root {
+      --bg: #0a0a0b;
+      --panel: #111113;
+      --panel-alt: #18181b;
+      --accent: #dc2626;
+      --accent-2: #ea580c;
+      --accent-glow: #f97316;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warn: #eab308;
+      --text-main: #fafafa;
+      --text-muted: #a1a1aa;
+      --border: #27272a;
+      --radius: 12px;
+      --radius-pill: 999px;
+      --shadow: 0 25px 50px rgba(0,0,0,0.5);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      min-height: 100vh; min-height: -webkit-fill-available;
+      background: linear-gradient(160deg, #0a0a0b 0%, #1a1210 40%, #0d0a0b 100%);
+      color: var(--text-main); display: flex; justify-content: center; align-items: center;
+      padding: 16px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right));
+      padding-bottom: max(16px, env(safe-area-inset-bottom)); perspective: 1200px; transform-style: preserve-3d;
+    }
+
+    /* ----- Login Screen ----- */
+    #loginScreen {
+      width: 100%; max-width: 400px;
+      background: linear-gradient(165deg, var(--panel) 0%, rgba(17,17,19,0.98) 100%);
+      border: 1px solid var(--border); border-radius: 24px; padding: 32px;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.02) inset;
+      text-align: center; transform: translateZ(10px);
+    }
+    #loginScreen h1 { font-size: 24px; margin-bottom: 8px; letter-spacing: 0.1em; color: var(--accent); }
+    #loginScreen p { color: var(--text-muted); font-size: 13px; margin-bottom: 24px; }
+    #loginScreen input {
+      width: 100%; padding: 12px 16px; margin-bottom: 12px; border-radius: var(--radius);
+      border: 1px solid var(--border); background: var(--bg); color: var(--text-main); font-size: 14px;
+    }
+    #loginScreen button {
+      width: 100%; padding: 14px; border: none; border-radius: var(--radius);
+      background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: white;
+      font-weight: 700; font-size: 14px; letter-spacing: 0.08em; cursor: pointer; text-transform: uppercase;
+    }
+    #loginScreen button:hover { filter: brightness(1.1); }
+
+    /* ----- Loading ----- */
+    #loadingScreen {
+      position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column;
+      justify-content: center; align-items: center; z-index: 9999; transition: opacity 0.4s ease;
+    }
+    #loadingScreen.hidden { opacity: 0; pointer-events: none; display: none !important; }
+    .loader-brain {
+      width: 80px; height: 80px; border: 4px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    .loader-pulse { width: 60px; height: 60px; margin-top: 16px; border-radius: 50%;
+      background: radial-gradient(circle, var(--accent) 0%, transparent 70%); animation: pulse 1s ease-in-out infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 0%, 100% { transform: scale(0.9); opacity: 0.7; } 50% { transform: scale(1.1); opacity: 1; } }
+    #loadingScreen span { margin-top: 12px; color: var(--text-muted); font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; }
+
+    /* ----- App (hidden until loaded) ----- */
+    #appShell {
+      display: none; width: 100%; max-width: 1200px; min-height: 90vh;
+      background: linear-gradient(175deg, var(--panel) 0%, rgba(10,10,11,0.98) 100%);
+      border: 1px solid var(--border); border-radius: 24px; overflow: hidden; position: relative;
+      box-shadow: 0 30px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.03) inset;
+      transform: translateZ(0);
+    }
+    #appShell.visible { display: block; }
+
+    /* ----- Nav ----- */
+    .app-header {
+      padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(90deg, rgba(220,38,38,0.15) 0%, rgba(234,88,12,0.1) 100%);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; color: white; }
+    .brand-text { font-size: 18px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-main); }
+    .nav-tabs { display: flex; gap: 4px; }
+    .nav-tabs button {
+      padding: 10px 14px; min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius-pill);
+      background: transparent; color: var(--text-muted); font-size: 11px; font-weight: 600;
+      letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer;
+    }
+    .nav-tabs button:hover { color: var(--text-main); border-color: var(--accent); }
+    .nav-tabs button.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+    /* ----- Pages ----- */
+    .page { display: none; padding: 20px; min-height: 400px; }
+    .page.active { display: block; }
+
+    /* ----- Brainly Panel (3D + Chat) ----- */
+    .brainly-panel {
+      position: fixed; right: 20px; bottom: 20px; width: 360px; max-height: 480px;
+      background: linear-gradient(165deg, rgba(24,24,27,0.95) 0%, rgba(17,17,19,0.98) 100%);
+      border: 1px solid rgba(220,38,38,0.25); border-radius: 20px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.03) inset,
+                  -8px -8px 24px rgba(0,0,0,0.3); backdrop-filter: blur(20px);
+      z-index: 100; display: flex; flex-direction: column; overflow: hidden;
+      transform: translateZ(20px); transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .brainly-panel:hover { box-shadow: 0 30px 70px rgba(0,0,0,0.65), 0 0 0 1px rgba(255,255,255,0.04) inset; }
+    .brainly-header {
+      padding: 12px 16px; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      font-weight: 700; font-size: 13px; box-shadow: 0 4px 12px rgba(220,38,38,0.3);
+    }
+    .brainly-messages { flex: 1; overflow-y: auto; padding: 14px; font-size: 13px; line-height: 1.55; max-height: 320px; }
+    .brainly-msg {
+      margin-bottom: 12px; padding: 12px 14px; border-radius: 14px; max-width: 92%;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .brainly-msg.user {
+      margin-left: auto; background: linear-gradient(135deg, rgba(220,38,38,0.25), rgba(234,88,12,0.2));
+      border: 1px solid rgba(220,38,38,0.35); border-left: 3px solid var(--accent);
+    }
+    .brainly-msg.brainly {
+      margin-right: auto; background: linear-gradient(165deg, var(--panel-alt) 0%, rgba(24,24,27,0.9) 100%);
+      border: 1px solid var(--border); border-left: 3px solid var(--accent-2);
+      box-shadow: 2px 2px 12px rgba(0,0,0,0.25);
+    }
+    .brainly-msg .sender { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 4px; }
+    .brainly-input-row { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); background: rgba(0,0,0,0.2); }
+    .brainly-input-row textarea {
+      flex: 1; min-height: 44px; max-height: 100px; padding: 10px 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text-main);
+      font-size: 13px; resize: none; outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .brainly-input-row textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(220,38,38,0.2); }
+    .brainly-send {
+      align-self: flex-end; padding: 10px 16px; border-radius: 12px; border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: white;
+      font-weight: 600; font-size: 12px; cursor: pointer; box-shadow: 0 4px 14px rgba(220,38,38,0.35);
+    }
+    .brainly-send:hover { filter: brightness(1.1); }
+    .brainly-toggle {
+      position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom));
+      width: 56px; height: 56px; min-width: 44px; min-height: 44px; border-radius: 50%;
+      background: linear-gradient(145deg, var(--accent), var(--accent-2)); border: none; color: white;
+      font-weight: 800; font-size: 18px; cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4), 0 4px 16px rgba(220,38,38,0.4); z-index: 99;
+      transform: translateZ(0); transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .brainly-toggle:hover { transform: scale(1.05); box-shadow: 0 10px 28px rgba(0,0,0,0.45), 0 6px 20px rgba(220,38,38,0.5); }
+    .brainly-panel.hidden { display: none; }
+
+    .card {
+      background: linear-gradient(165deg, var(--panel-alt) 0%, rgba(17,17,19,0.98) 100%);
+      border-radius: 16px; border: 1px solid var(--border); padding: 18px; margin-bottom: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,255,255,0.02) inset;
+      transform: translateZ(0); transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card:hover { transform: translateZ(4px); box-shadow: 0 14px 40px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.03) inset; }
+    .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--text-muted); margin-bottom: 10px; }
+    .score-circle {
+      width: 100px; height: 100px; border-radius: 50%;
+      background: conic-gradient(from 200deg, var(--success), var(--accent), var(--accent-2), var(--success));
+      display: flex; align-items: center; justify-content: center; padding: 4px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.06) inset;
+      transform: translateZ(8px);
+    }
+    .score-circle-inner { width: 100%; height: 100%; border-radius: inherit; background: var(--panel); display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 -2px 8px rgba(0,0,0,0.3) inset; }
+    .score-value { font-size: 28px; font-weight: 700; color: var(--text-main); }
+    .score-label { font-size: 10px; text-transform: uppercase; color: var(--text-muted); }
+    .btn-main {
+      padding: 10px 18px; border-radius: var(--radius-pill); border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: white; font-weight: 600; font-size: 12px; letter-spacing: 0.08em; cursor: pointer; text-transform: uppercase;
+      box-shadow: 0 4px 14px rgba(220,38,38,0.3); transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn-main:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(220,38,38,0.35); }
+    .btn-ghost { padding: 8px 14px; border-radius: var(--radius-pill); border: 1px dashed var(--border); background: transparent; color: var(--text-muted); font-size: 11px; cursor: pointer; text-transform: uppercase; }
+    .btn-ghost:hover { color: var(--text-main); }
+    .mini-card {
+      background: linear-gradient(165deg, var(--bg) 0%, rgba(10,10,11,0.95) 100%);
+      border-radius: var(--radius); border: 1px solid var(--border); padding: 10px; margin-bottom: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .mini-label { font-size: 10px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; }
+    .mini-main { font-size: 13px; }
+    .battery-shell { height: 8px; border-radius: var(--radius-pill); background: var(--bg); overflow: hidden; margin-top: 4px; }
+    .battery-fill { height: 100%; background: linear-gradient(90deg, var(--success), var(--accent)); transform-origin: left; }
+    .tests-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+    .test-card {
+      background: linear-gradient(165deg, var(--bg) 0%, rgba(10,10,11,0.95) 100%);
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 14px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2); transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .test-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.25); }
+    .test-title { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+    .test-desc { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
+    .test-btn { padding: 6px 10px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: transparent; color: var(--text-main); font-size: 11px; cursor: pointer; margin-top: 4px; }
+    .test-btn:hover { border-color: var(--accent); }
+    .choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .choice-btn { padding: 10px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg); color: var(--text-main); cursor: pointer; text-align: left; font-size: 13px; }
+    .choice-btn:hover { border-color: var(--accent); }
+    .strike-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--border); margin-left: 4px; }
+    .strike-dot.active { background: var(--danger); }
+    .history-row { padding: 8px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 12px; }
+    .gauntlet-card {
+      margin-top: 12px; padding: 14px;
+      background: linear-gradient(165deg, var(--bg) 0%, rgba(10,10,11,0.95) 100%);
+      border-radius: var(--radius); border: 1px solid var(--border);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    }
+    .gauntlet-question { font-size: 14px; margin-bottom: 8px; }
+    .gauntlet-meta { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
+    .code-block { font-family: monospace; font-size: 11px; background: var(--bg); padding: 10px; border-radius: var(--radius); margin-top: 12px; overflow-x: auto; color: var(--text-muted); }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(6px); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .modal-overlay.hidden { display: none; }
+    .modal-box { background: linear-gradient(165deg, var(--panel) 0%, var(--panel-alt) 100%); border: 1px solid var(--border); border-radius: 20px; max-width: 420px; width: 100%; padding: 28px; box-shadow: 0 30px 60px rgba(0,0,0,0.5); }
+    .modal-box h2 { font-size: 18px; margin-bottom: 12px; color: var(--text-main); }
+    .modal-box p { color: var(--text-muted); font-size: 13px; line-height: 1.5; margin-bottom: 16px; }
+    .modal-box .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+    .plus-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-pill); background: linear-gradient(135deg, rgba(220,38,38,0.3), rgba(234,88,12,0.2)); border: 1px solid rgba(220,38,38,0.4); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #fca5a5; margin-left: 8px; }
+    .plus-card { background: linear-gradient(165deg, rgba(220,38,38,0.08) 0%, rgba(234,88,12,0.05) 100%); border: 1px solid rgba(220,38,38,0.3); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+    .plus-card h3 { font-size: 14px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+    .plus-card ul { margin: 0; padding-left: 20px; color: var(--text-muted); font-size: 13px; line-height: 1.8; }
+    .plus-card.locked { opacity: 0.85; }
+    .paywall-price { font-size: 28px; font-weight: 700; color: var(--accent); margin: 16px 0 8px; }
+    .paywall-price span { font-size: 14px; font-weight: 500; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <h1>BrainScore™</h1>
+  <p>Log in to train your brain.</p>
+  <input type="text" id="loginUsername" placeholder="Username" autocomplete="username" />
+  <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password" />
+  <button type="button" id="loginBtn">Enter</button>
+</div>
+
+<!-- LOADING -->
+<div id="loadingScreen" class="hidden">
+  <div class="loader-brain"></div>
+  <div class="loader-pulse"></div>
+  <span>Loading your brain...</span>
+</div>
+
+<!-- APP -->
+<div id="appShell">
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-logo">BS</div>
+      <span class="brand-text">BrainScore™</span>
+    </div>
+    <nav class="nav-tabs">
+      <button type="button" data-page="dashboard" class="active">Dashboard</button>
+      <button type="button" data-page="games">Games</button>
+      <button type="button" data-page="gauntlet">Gauntlet</button>
+      <button type="button" data-page="history">History</button>
+      <button type="button" data-page="plus">Plus</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="pageDashboard" class="page active">
+      <h2 class="section-title">Today · BrainScore Card</h2>
+      <div class="card">
+        <div style="display:flex;gap:20px;flex-wrap:wrap;">
+          <div>
+            <div class="score-circle">
+              <div class="score-circle-inner">
+                <span id="scoreValue" class="score-value">500</span>
+                <span class="score-label">Index</span>
+                <span id="rankLabel" style="font-size:10px;color:var(--text-muted);margin-top:2px;">Bronze</span>
+              </div>
+            </div>
+          </div>
+          <div style="flex:1;min-width:200px;">
+            <div class="mini-label">Cognitive Battery</div>
+            <div class="battery-shell"><div id="batteryFill" class="battery-fill" style="width:65%;"></div></div>
+            <div class="mini-label" style="margin-top:8px;">Fatigue</div>
+            <div class="battery-shell"><div id="fatigueFill" class="battery-fill" style="width:35%;background:linear-gradient(90deg,var(--success),var(--warn),var(--danger));"></div></div>
+            <div class="mini-card" style="margin-top:10px;">
+              <div class="mini-label">Focus Intel</div>
+              <div id="focusSummary" class="mini-main">Run tests to unlock today's forecast.</div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="newDayBtn" class="btn-ghost">New Day</button>
+              <button id="saveSnapshotBtn" class="btn-main">Save to History</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="pageGames" class="page">
+      <h2 class="section-title">Mini Cognitive Drills</h2>
+      <div class="tests-grid">
+        <div class="test-card">
+          <div class="test-title">Reaction Pulse</div>
+          <div class="test-desc">Click when the screen glows.</div>
+          <div id="reactionStatus" style="font-size:11px;color:var(--text-muted);">Not run.</div>
+          <button id="reactionBtn" class="test-btn">Run</button>
+        </div>
+        <div class="test-card">
+          <div class="test-title">Memory Flash</div>
+          <div class="test-desc">Memorize digits, then type back.</div>
+          <div id="memoryStatus" style="font-size:11px;color:var(--text-muted);">Not run.</div>
+          <button id="memoryBtn" class="test-btn">Run</button>
+        </div>
+        <div class="test-card">
+          <div class="test-title">Logic Snap</div>
+          <div class="test-desc">Quick pattern / logic question.</div>
+          <div id="logicStatus" style="font-size:11px;color:var(--text-muted);">Not run.</div>
+          <button id="logicBtn" class="test-btn">Run</button>
+        </div>
+        <div class="test-card">
+          <div class="test-title">Color Match</div>
+          <div class="test-desc">Tap when color matches the word.</div>
+          <div id="colorMatchStatus" style="font-size:11px;color:var(--text-muted);">Not run.</div>
+          <button id="colorMatchBtn" class="test-btn">Run</button>
+        </div>
+        <div class="test-card">
+          <div class="test-title">Sequence Tap</div>
+          <div class="test-desc">Repeat the flashing sequence.</div>
+          <div id="sequenceTapStatus" style="font-size:11px;color:var(--text-muted);">Not run.</div>
+          <button id="sequenceTapBtn" class="test-btn">Run</button>
+        </div>
+        <div class="test-card">
+          <div class="test-title">Word Scramble</div>
+          <div class="test-desc">Unscramble the word in time.</div>
+          <div id="wordScrambleStatus" style="font-size:11px;color:var(--text-muted);">Not run.</div>
+          <button id="wordScrambleBtn" class="test-btn">Run</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pageGauntlet" class="page">
+      <h2 class="section-title">Trivia Gauntlet · 3 strikes</h2>
+      <div class="card">
+        <div class="gauntlet-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="mini-label">Strikes</span>
+            <div id="strikeIndicator"><span class="strike-dot"></span><span class="strike-dot"></span><span class="strike-dot"></span></div>
+          </div>
+          <div id="gauntletBody"><p class="mini-main">Hit Start Gauntlet to begin.</p></div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:8px;" id="gauntletMeta">0 correct · 0 wrong</div>
+          <div style="margin-top:12px;display:flex;gap:8px;">
+            <button id="startGauntletBtn" class="btn-main">Start Gauntlet</button>
+            <button id="resetGauntletBtn" class="btn-ghost">Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="pageHistory" class="page">
+      <h2 class="section-title">BrainScore History</h2>
+      <div class="card">
+        <div id="historyList"></div>
+        <div id="historyExportRow" style="margin-top:12px;"></div>
+        <div class="code-block" id="debugBlock">Debug: loading...</div>
+      </div>
+    </div>
+
+    <div id="pagePlus" class="page">
+      <h2 class="section-title">BrainScore Plus</h2>
+      <div class="plus-card">
+        <h3>Unlock more</h3>
+        <ul>
+          <li>Unlimited score history (export to CSV)</li>
+          <li>Peak performance insights & trends</li>
+          <li>Exclusive Plus-only mini games</li>
+          <li>Priority Brainly – deeper, longer conversations</li>
+          <li>No ads (when we add them for free tier)</li>
+        </ul>
+        <div class="paywall-price" id="plusPrice">$2.99 <span>/ month</span></div>
+        <p class="mini-main" style="margin-bottom:12px;">Cancel anytime. Card charged monthly.</p>
+        <button type="button" class="btn-main" id="subscribePlusBtn">Subscribe with card — $2.99/mo</button>
+      </div>
+      <div id="plusStatusCard" class="card" style="display:none;">
+        <div class="mini-label">Subscription</div>
+        <div class="mini-main" id="plusStatusText">You have BrainScore Plus.</div>
+        <button type="button" class="btn-ghost" id="managePlusBtn" style="margin-top:8px;">Manage subscription</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Onboarding (shown only first time) -->
+<div id="onboardingOverlay" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2>Welcome to BrainScore</h2>
+    <p><strong>Dashboard</strong> — Your score, battery, and quick actions.<br><strong>Games</strong> — Mini drills: reaction, memory, logic, and more.<br><strong>Gauntlet</strong> — Timed trivia; 3 strikes and you're out.<br><strong>History</strong> — Saved scores. Plus members get export.<br><strong>Brainly</strong> — Tap the B button to chat. I've got you.</p>
+    <div class="btn-row">
+      <button type="button" class="btn-main" id="onboardingDone">Get started</button>
+    </div>
+  </div>
+</div>
+
+<!-- Paywall (card via Stripe) -->
+<div id="paywallOverlay" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h2>BrainScore Plus — $2.99/month</h2>
+    <p>You'll be taken to our secure payment page to enter your card. We use Stripe. Cancel anytime from your account.</p>
+    <div class="btn-row">
+      <button type="button" class="btn-main" id="paywallConfirm">Continue to payment</button>
+      <button type="button" class="btn-ghost" id="paywallCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<button type="button" class="brainly-toggle" id="brainlyToggle" title="Chat with Brainly">B</button>
+<div class="brainly-panel hidden" id="brainlyPanel">
+  <div class="brainly-header">🧠 Brainly – Your companion. Roast, hype, whatever you need.</div>
+  <div class="brainly-messages" id="brainlyMessages"></div>
+  <div class="brainly-input-row">
+    <textarea id="brainlyInput" placeholder="Type anything... ask for advice, vent, or just say hi." rows="1"></textarea>
+    <button type="button" class="brainly-send" id="brainlySend">Send</button>
+  </div>
+</div>
+
+<script>
+// ---------- Auth & Flow ----------
+const STORAGE_KEY = 'brainScoreHistory';
+const AUTH_KEY = 'brainScoreUser';
+const PLUS_KEY = 'brainScorePlus';
+const ONBOARDING_KEY = 'brainScoreOnboardingDone';
+
+// Stripe: create a $2.99/mo subscription in Stripe Dashboard, then create a Payment Link and paste it here.
+const STRIPE_PLUS_PAYMENT_LINK = 'https://buy.stripe.com/test_xxx'; // Replace with your Stripe Payment Link
+const SUCCESS_URL = typeof location !== 'undefined' ? (location.origin + location.pathname + '?plus=success') : '';
+
+function isPlus() {
+  try {
+    const raw = localStorage.getItem(PLUS_KEY);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    return d && (d.active === true || (d.expiry && new Date(d.expiry) > new Date()));
+  } catch (e) { return false; }
+}
+function setPlusActive(active) {
+  const expiry = new Date();
+  expiry.setMonth(expiry.getMonth() + 1);
+  localStorage.setItem(PLUS_KEY, JSON.stringify({ active: !!active, expiry: expiry.toISOString() }));
+}
+function updatePlusUI() {
+  const plus = isPlus();
+  const priceEl = document.getElementById('plusPrice');
+  const subBtn = document.getElementById('subscribePlusBtn');
+  const statusCard = document.getElementById('plusStatusCard');
+  const manageBtn = document.getElementById('managePlusBtn');
+  if (priceEl) priceEl.parentElement.style.display = plus ? 'none' : 'block';
+  if (subBtn) subBtn.style.display = plus ? 'none' : 'inline-flex';
+  if (statusCard) { statusCard.style.display = plus ? 'block' : 'none'; }
+  if (manageBtn) manageBtn.onclick = () => window.open('https://billing.stripe.com/p/login/xxx', '_blank');
+  const exportRow = document.getElementById('historyExportRow');
+  if (exportRow) {
+    exportRow.innerHTML = plus ? '<button type="button" class="btn-ghost" id="exportHistoryBtn">Export history (CSV)</button>' : '<p class="mini-main" style="color:var(--text-muted);">Export history with <a href="#" id="goToPlusFromHistory">BrainScore Plus</a>.</p>';
+    const goLink = document.getElementById('goToPlusFromHistory');
+    if (goLink) goLink.onclick = (e) => { e.preventDefault(); document.querySelector('[data-page="plus"]').click(); };
+    const exportBtn = document.getElementById('exportHistoryBtn');
+    if (exportBtn) exportBtn.onclick = exportHistory;
+  }
+}
+function exportHistory() {
+  if (!state.history.length) return;
+  const csv = 'Date,Score\n' + state.history.map(h => '"' + h.date + '",' + h.score).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'brainscore-history.csv';
+  a.click();
+}
+
+function showLogin() {
+  document.getElementById('loginScreen').style.display = 'block';
+  document.getElementById('loadingScreen').classList.add('hidden');
+  document.getElementById('appShell').classList.remove('visible');
+}
+
+function doLogin() {
+  const user = (document.getElementById('loginUsername').value || 'Player').trim();
+  const pass = document.getElementById('loginPassword').value;
+  if (!user) return;
+  localStorage.setItem(AUTH_KEY, JSON.stringify({ user, pass: pass || 'demo' }));
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('loadingScreen').classList.remove('hidden');
+  setTimeout(() => {
+    document.getElementById('loadingScreen').classList.add('hidden');
+    document.getElementById('appShell').classList.add('visible');
+    initApp();
+  }, 1800);
+}
+
+document.getElementById('loginBtn').addEventListener('click', doLogin);
+document.getElementById('loginPassword').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+// Plus success return from Stripe
+if (typeof location !== 'undefined' && /plus=success/.test(location.search || '')) {
+  setPlusActive(true);
+  try { history.replaceState(null, '', location.pathname || '/'); } catch (e) {}
+}
+
+// ---------- State ----------
+const state = {
+  baseScore: 500, currentScore: 500, trend: 0, battery: 0.65, fatigue: 0.35,
+  reactionMs: null, memoryScore: null, logicScore: null, colorMatchScore: null, sequenceTapScore: null, wordScrambleScore: null,
+  gauntletDelta: 0, history: [],
+  gauntlet: { active: false, strikes: 0, correct: 0, wrong: 0, questionIndex: null, usedIndices: new Set() },
+  brainlyLastMessage: '',
+  brainlyLastTopic: ''
+};
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+// ---------- Brainly (interactive companion chat) ----------
+const brainly = {
+  say(msg, isUser = false) {
+    const el = document.getElementById('brainlyMessages');
+    const d = document.createElement('div');
+    d.className = 'brainly-msg ' + (isUser ? 'user' : 'brainly');
+    const label = document.createElement('div');
+    label.className = 'sender';
+    label.textContent = isUser ? 'You' : 'Brainly';
+    d.appendChild(label);
+    const text = document.createElement('div');
+    text.textContent = msg;
+    d.appendChild(text);
+    el.appendChild(d);
+    el.scrollTop = el.scrollHeight;
+  },
+  reply(userText) {
+    const t = userText.toLowerCase().trim();
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const score = state.currentScore;
+    const rank = getRank(score);
+    const plus = isPlus();
+    if (!t) {
+      state.brainlyLastMessage = '';
+      return pick(["You gonna type something or just stare at me?", "I'm here when you're ready.", "Go on. I'm listening."]);
+    }
+    state.brainlyLastMessage = t;
+
+    if (/^(hi|hey|hello|yo|sup|what'?s up|howdy|hiya|gm|good morning|good afternoon|good evening|heyy|heya)/.test(t))
+      return pick([
+        "Hey! Ready to put that brain to work or just here to chat?",
+        "What's good. Here to roast you or hype you—your call.",
+        "Hey you. Let's go. Or sit. I'm cool either way.",
+        "Hi. Score's " + score + ". Want to talk about it or just vibe?"
+      ]);
+    if (/(bye|goodbye|see ya|later|gtg|gotta go|good night|gn|goodnight|cya)/.test(t))
+      return pick([
+        "Later. Don't forget to actually use your brain before bed.",
+        "Peace. Come back when you're ready to earn some points.",
+        "See ya. I'll be here when you need a roast or a boost.",
+        "Night. Rest that brain. We'll go again tomorrow."
+      ]);
+    if (/(thank|thanks|thx|ty|appreciate)/.test(t))
+      return pick([
+        "You're welcome. Now go get that score up.",
+        "Anytime. Seriously, I live for this.",
+        "Don't mention it. (Okay, mention it. I like it.)",
+        "Glad I could help. More where that came from."
+      ]);
+    if (/(how are you|how r u|hru|you good|you okay|wru|what'?s good)/.test(t))
+      return pick([
+        "I'm a brain coach in a box. I'm great. How are you?",
+        "Doing my job—roasting and supporting. You?",
+        "Peachy. You?",
+        "All systems go. How's your head today?"
+      ]);
+    if (/(score|brainscore|points|rank|rating|my score|what'?s my score)/.test(t))
+      return pick([
+        "Your score's " + score + ". Rank: " + rank + ". Not bad. Could be scarier.",
+        "Right now you're sitting at " + score + " — " + rank + ". I've seen worse. I've also seen better.",
+        score + " and " + rank + ". You know what to do: more drills, less doom-scrolling.",
+        "You're at " + score + " (" + rank + "). Trend is " + (state.trend >= 0 ? "up" : "down") + " from last update. Keep going."
+      ]);
+    if (/(help|advice|what should|how do i|how can i|tip|recommend|suggest)/.test(t))
+      return pick([
+        "Run the mini games to warm up, then hit the Gauntlet when you're sharp. Save your score when you're happy with it.",
+        "Best advice: do one reaction test, one memory, then the Gauntlet. Your brain likes a warm-up before the main event.",
+        "New Day resets your metrics. Use it when you want a fresh run. And yeah, I actually want you to do well.",
+        "Warm up with Reaction or Memory, then Gauntlet. Don't start cold—your numbers will thank you."
+      ]);
+    if (/(sad|stress|overwhelm|tired|exhaust|burnout|anxious|worr|hard|struggle|down|rough|bad day)/.test(t))
+      return pick([
+        "Hey, it's okay to have off days. This app is a gym, not a judge. Take a breath, then one small thing.",
+        "Stress is real. Do one tiny drill—just one—and call it a win. I'm not going anywhere.",
+        "You're not failing. You're showing up. That counts. Now take a break if you need it.",
+        "Off days happen. Your score will still be here. Rest if you need to. I've got you."
+      ]);
+    if (/(angry|mad|frustrat|hate|suck|stupid|dumb|annoying)/.test(t))
+      return pick([
+        "I get it. Frustration is valid. Want to vent more or try one quick game to take it out on?",
+        "Okay, I hear you. Sometimes the brain needs to blow off steam. I'm here.",
+        "That's fair. When you're ready, we can do something short—no pressure.",
+        "Vent away. Or run Reaction Test and pretend the screen is what's annoying you. Your call."
+      ]);
+    if (/(joke|funny|roast|mean|tell me something|entertain)/.test(t))
+      return pick([
+        "Your reaction time and my patience have something in common: both are being tested right now.",
+        "I'd roast you but I'm saving my energy for when you miss a Gauntlet question. So, soon.",
+        "You're like a fine wine—I have no idea if you're good yet. Run some tests.",
+        "I could be mean but you're already here trying. That's something. (Still gonna roast you sometimes.)"
+      ]);
+    if (/(motivat|encourag|pep|hype|cheer|believe|push|confidence)/.test(t))
+      return pick([
+        "You've got more in you than you think. I see it. Now show the numbers.",
+        "I'm not just saying this: you're capable. One drill at a time.",
+        "Let's go. Seriously. I'm on your side even when I'm roasting you.",
+        "You're the one showing up. That's the hardest part. The rest is just reps."
+      ]);
+    if (/(what can you do|who are you|what are you|your purpose|intro|introduce)/.test(t))
+      return pick([
+        "I'm Brainly. I comment on your score, roast you a little, hype you up, and chat. Think of me as a mix of coach and that friend who doesn't sugarcoat.",
+        "I'm your brain companion. I react to your games, give advice, and keep it real. Funny, mean, encouraging—whatever fits.",
+        "Companion for BrainScore. I talk about your performance and life a bit. Roasts and encouragement included.",
+        "Brainly. I'm here for score talk, advice, roasts, and real talk. Try me."
+      ]);
+    if (/(love you|ily|you're the best|best ai|favorite|you rock)/.test(t))
+      return pick([
+        "Okay okay, I'm blushing in code. Go get that Apex Mind rank.",
+        "Back at you. Now stop flattering me and go crush a Gauntlet.",
+        "I appreciate it. Really. Now show me some numbers.",
+        "Same. Now go earn that score so I can brag about you."
+      ]);
+    if (/(yes|yeah|yep|yup|nah|no|nope)\s*\.?\s*$/i.test(t) && state.brainlyLastTopic)
+      return pick([
+        "Cool. What else?",
+        "Got it. Need anything else—score, advice, vent?",
+        "Alright. I'm here if you want to dig in."
+      ]);
+    if (/(sleep|rest|insomnia|tired|exhaust)/.test(t) && !/(stress|overwhelm)/.test(t))
+      return pick([
+        "Sleep matters for that score. Rest up, then come back sharp.",
+        "Your brain performs better when you're rested. No shame in logging off and crashing.",
+        "Get some shut-eye. I'll be here tomorrow."
+      ]);
+    if (/(goal|improve|get better|level up|apex|diamond|platinum)/.test(t))
+      return pick([
+        "Consistency beats one-off heroics. A few drills a day and your trend will move.",
+        "You're at " + rank + ". Next tier is totally doable—warm up, then Gauntlet, and save when you're happy.",
+        "Set a small goal: one Gauntlet run without a strike. Then two. Then we talk Apex."
+      ]);
+    if (/(weekend|week|tomorrow|today)/.test(t))
+      return pick([
+        "Today's a good day to run at least one drill. Your future self will thank you.",
+        "Whenever you're ready. I don't judge by the calendar.",
+        "One Gauntlet run. That's it. You've got this."
+      ]);
+    if (/(plus|subscription|pay|paywall|premium|2\.99)/.test(t))
+      return plus
+        ? pick(["You're already Plus. Enjoy it.", "You've got Plus. Use that export and extra games.", "Plus member. Nice."])
+        : pick([
+            "Plus is $2.99/mo — unlimited history, export, extra games, and more. Hit the Plus tab to subscribe.",
+            "BrainScore Plus gets you export, trends, and exclusive games. Check the Plus page.",
+            "Plus unlocks export and more. Worth a look if you're serious about tracking."
+          ]);
+    if (t.length < 3) {
+      state.brainlyLastMessage = '';
+      return pick(["Use your words. I'm listening.", "A bit short but I'll take it.", "Type a bit more? Or we can just vibe."]);
+    }
+
+    state.brainlyLastTopic = t.slice(0, 30);
+    return pick([
+      "I'm not sure exactly what you mean but I'm here. Try asking about your score, or for advice, or just vent.",
+      "Could you rephrase? Or tell me how you're feeling—I'm good with that too.",
+      "I'm better at score talk and vibes. Try 'what's my score?' or 'I need motivation.' Or keep talking, I'm listening.",
+      "Fair. I don't have a full brain—just a lot of lines. Ask me for help, a roast, or how you're doing.",
+      "Noted. Want advice on BrainScore or just to keep chatting? I'm down either way.",
+      "I got you. Try: score, advice, motivation, or just tell me how you're doing."
+    ]);
+  },
+  lines: {
+    welcome: ["Hey, you made it. Let's see if that brain can back it up.", "Welcome back. I missed roasting your reaction time.", "Ready to earn some points or cry? Either way, I'm here."],
+    scoreUp: ["Look at you, actually improving. I'm almost proud. Almost.", "Score went up. Don't let it go to your head. (Okay, a little.)", "Nice. Keep that energy."],
+    scoreDown: ["Ouch. We'll get 'em next time. Or not. Either way, I'm watching.", "Rough run. Your brain is just having a nap. Wake it up.", "It's fine. Even geniuses have off days. You're... getting there."],
+    gauntletWin: ["You didn't choke! I'm genuinely surprised. Good stuff.", "Gauntlet cleared. Your neurons are finally pulling their weight.", "Respect. That was solid."],
+    gauntletStrike: ["Strike! No pressure. (There's pressure.)", "One step closer to game over. Make the next one count.", "Oof. Breathe. Then hit the next answer."],
+    testGood: ["Okay okay, not bad. I'll allow it.", "See? You've got more than soup up there.", "That's what I'm talking about. More of that."],
+    testBad: ["Yikes. Try again when your brain is online.", "That was... something. Let's call it a warm-up.", "Rough. But we're here to get better. So get better."],
+    vibe: ["Good vibes only? Fine. You're doing great. Now prove it.", "Brain gains are real. So is this coffee I wish I had.", "Keep pushing. You've got this. (I had to say it once.)"]
+  },
+  pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+};
+
+document.getElementById('brainlyToggle').addEventListener('click', () => {
+  const p = document.getElementById('brainlyPanel');
+  p.classList.toggle('hidden');
+  if (!p.classList.contains('hidden')) {
+    document.getElementById('brainlyInput').focus();
+    const msgEl = document.getElementById('brainlyMessages');
+    if (msgEl.children.length === 0)
+      brainly.say("Type anything below — ask about your score, get advice, vent, or just say hi. I've got you.", false);
+  }
+});
+
+const brainlyInput = document.getElementById('brainlyInput');
+const brainlySend = document.getElementById('brainlySend');
+
+function sendBrainlyMessage() {
+  const text = brainlyInput.value.trim();
+  if (!text) return;
+  brainlyInput.value = '';
+  brainly.say(text, true);
+  const reply = brainly.reply(text);
+  setTimeout(() => brainly.say(reply, false), 400);
+}
+
+brainlySend.addEventListener('click', sendBrainlyMessage);
+brainlyInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendBrainlyMessage(); }
+});
+
+// ---------- Nav ----------
+document.querySelectorAll('.nav-tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const page = btn.getAttribute('data-page');
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-tabs button').forEach(b => b.classList.remove('active'));
+    document.getElementById('page' + page.charAt(0).toUpperCase() + page.slice(1)).classList.add('active');
+    btn.classList.add('active');
+  });
+});
+
+// ---------- Rank & Score ----------
+function getRank(s) {
+  if (s >= 900) return 'Apex Mind';
+  if (s >= 820) return 'Genius';
+  if (s >= 740) return 'Elite';
+  if (s >= 670) return 'Diamond';
+  if (s >= 600) return 'Platinum';
+  if (s >= 540) return 'Gold';
+  if (s >= 480) return 'Silver';
+  return 'Bronze';
+}
+
+function recomputeScore() {
+  let score = state.baseScore;
+  if (state.reactionMs != null) {
+    if (state.reactionMs < 200) score += 60;
+    else if (state.reactionMs < 280) score += 40;
+    else if (state.reactionMs < 400) score += 10;
+    else score -= 20;
+  }
+  if (state.memoryScore != null) score += (state.memoryScore - 0.5) * 100;
+  if (state.logicScore != null) score += (state.logicScore - 0.5) * 80;
+  if (state.colorMatchScore != null) score += (state.colorMatchScore - 0.5) * 60;
+  if (state.sequenceTapScore != null) score += (state.sequenceTapScore - 0.5) * 60;
+  if (state.wordScrambleScore != null) score += (state.wordScrambleScore - 0.5) * 60;
+  score += state.gauntletDelta;
+  score += (state.battery - 0.6) * 60;
+  score -= state.fatigue * 30;
+  const prev = state.currentScore;
+  state.currentScore = clamp(Math.round(score), 0, 1000);
+  state.trend = state.currentScore - prev;
+  document.getElementById('scoreValue').textContent = state.currentScore;
+  document.getElementById('rankLabel').textContent = getRank(state.currentScore);
+  document.getElementById('batteryFill').style.width = (state.battery * 100) + '%';
+  document.getElementById('fatigueFill').style.width = (state.fatigue * 100) + '%';
+  const summaries = [
+    "Speed looks decent. Consistency wins.",
+    "Sharper after warm-up. Schedule hard tasks mid-block.",
+    "Short intense bursts > marathons today.",
+    "Decision speed solid. Protect it from distractions."
+  ];
+  document.getElementById('focusSummary').textContent = summaries[Math.floor(Math.random() * summaries.length)];
+  refreshDebug();
+}
+
+function refreshDebug() {
+  document.getElementById('debugBlock').textContent = [
+    'current_score: ' + state.currentScore,
+    'trend: ' + state.trend,
+    'reaction_ms: ' + (state.reactionMs ?? '—'),
+    'gauntlet_delta: ' + state.gauntletDelta
+  ].join('\n');
+}
+
+// ---------- History ----------
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state.history = JSON.parse(raw);
+  } catch (e) {}
+  renderHistory();
+}
+
+function saveHistory() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.history)); } catch (e) {}
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (!state.history.length) {
+    list.innerHTML = '<p class="mini-main">No saved days. Save after a session.</p>';
+    return;
+  }
+  list.innerHTML = state.history.slice(-12).reverse().map(h =>
+    `<div class="history-row"><span>${h.date}</span><span>${h.score}</span></div>`
+  ).join('');
+}
+
+function saveSnapshot() {
+  const now = new Date();
+  state.history.push({ date: now.toLocaleDateString() + ' ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), score: state.currentScore });
+  saveHistory();
+  renderHistory();
+  brainly.say(brainly.pick(brainly.lines.scoreUp));
+}
+
+function newDay() {
+  state.battery = clamp(0.6 + (Math.random() * 0.3 - 0.15), 0.3, 1);
+  state.fatigue = clamp(0.35 + (Math.random() * 0.25 - 0.1), 0, 1);
+  state.reactionMs = state.memoryScore = state.logicScore = state.colorMatchScore = state.sequenceTapScore = state.wordScrambleScore = null;
+  state.gauntletDelta = 0;
+  ['reactionStatus','memoryStatus','logicStatus','colorMatchStatus','sequenceTapStatus','wordScrambleStatus'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = 'Not run.';
+  });
+  resetGauntlet(true);
+  recomputeScore();
+  brainly.say(brainly.pick(brainly.lines.vibe));
+}
+
+// ---------- Reaction Test ----------
+function runReactionTest() {
+  const status = document.getElementById('reactionStatus');
+  status.textContent = 'Wait for the glow…';
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:#0a0a0b;display:flex;align-items:center;justify-content:center;z-index:9999;cursor:pointer;';
+  overlay.innerHTML = '<div style="text-align:center;"><p style="color:#a1a1aa;margin-bottom:12px;">Wait for the screen to turn red, then click.</p><p id="reactionGo" style="font-size:18px;">...</p></div>';
+  document.body.appendChild(overlay);
+  let start = 0;
+  const t = setTimeout(() => {
+    overlay.style.background = 'radial-gradient(circle, #dc2626 0%, #0a0a0b 70%)';
+    document.getElementById('reactionGo').textContent = 'GO!';
+    start = performance.now();
+  }, 1000 + Math.random() * 2500);
+  overlay.onclick = () => {
+    if (start === 0) { clearTimeout(t); overlay.remove(); status.textContent = 'Too early.'; return; }
+    const ms = Math.round(performance.now() - start);
+    overlay.remove();
+    state.reactionMs = ms;
+    status.textContent = ms + ' ms';
+    status.style.color = 'var(--success)';
+    recomputeScore();
+    brainly.say(ms < 250 ? brainly.pick(brainly.lines.testGood) : brainly.pick(brainly.lines.testBad));
+  };
+}
+
+// ---------- Memory Test ----------
+function runMemoryTest() {
+  const status = document.getElementById('memoryStatus');
+  const len = 6 + Math.floor(Math.random() * 3);
+  let seq = '';
+  for (let i = 0; i < len; i++) seq += Math.floor(Math.random() * 10);
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:#0a0a0b;display:flex;align-items:center;justify-content:center;z-index:9999;';
+  overlay.innerHTML = '<div style="text-align:center;"><p class="mini-label">Memory Flash</p><p id="memSeq" style="font-size:22px;letter-spacing:0.2em;margin:16px 0;">' + seq + '</p><p id="memPhase" style="color:#a1a1aa;">Memorize. Disappears in 3s.</p><div id="memInputBox" style="display:none;margin-top:12px;"><input id="memInput" type="text" style="padding:8px 12px;border-radius:8px;border:1px solid #27272a;background:#111;color:#fafafa;font-size:14px;text-align:center;letter-spacing:0.15em;width:200px;"><br><button id="memSubmit" class="btn-main" style="margin-top:8px;">Submit</button></div></div>';
+  document.body.appendChild(overlay);
+  setTimeout(() => {
+    document.getElementById('memSeq').textContent = '●'.repeat(len);
+    document.getElementById('memPhase').textContent = 'Type the digits.';
+    document.getElementById('memInputBox').style.display = 'block';
+    document.getElementById('memInput').focus();
+  }, 3000);
+  function done() {
+    const input = document.getElementById('memInput').value.trim();
+    let correct = 0;
+    for (let i = 0; i < seq.length; i++) if (input[i] === seq[i]) correct++;
+    const ratio = correct / seq.length;
+    state.memoryScore = ratio;
+    status.textContent = correct + '/' + seq.length + ' (' + Math.round(ratio * 100) + '%)';
+    status.style.color = ratio >= 0.7 ? 'var(--success)' : 'var(--text-muted)';
+    overlay.remove();
+    recomputeScore();
+    brainly.say(ratio >= 0.8 ? brainly.pick(brainly.lines.testGood) : brainly.pick(brainly.lines.testBad));
+  }
+  overlay.querySelector('#memSubmit').onclick = done;
+}
+
+// ---------- Logic Test ----------
+function runLogicTest() {
+  const status = document.getElementById('logicStatus');
+  const qs = [
+    { q: 'What comes next: 2, 4, 8, 16, ?', a: '32' },
+    { q: 'A, C, E, G, ?', a: 'I' },
+    { q: 'Largest: 3/5, 2/3, 5/9?', a: '2/3' },
+    { q: 'Fair coin 4 flips. Most likely # of heads?', a: '2' }
+  ];
+  const { q, a } = qs[Math.floor(Math.random() * qs.length)];
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:#0a0a0b;display:flex;align-items:center;justify-content:center;z-index:9999;';
+  overlay.innerHTML = '<div style="text-align:center;max-width:320px;"><p class="mini-label">Logic Snap</p><p style="margin:12px 0;">' + q + '</p><input id="logicInput" type="text" style="padding:8px 12px;border-radius:8px;border:1px solid #27272a;background:#111;color:#fafafa;width:100%;text-align:center;"><br><button id="logicSubmit" class="btn-main" style="margin-top:10px;">Submit</button></div>';
+  document.body.appendChild(overlay);
+  document.getElementById('logicInput').focus();
+  overlay.querySelector('#logicSubmit').onclick = () => {
+    const raw = document.getElementById('logicInput').value.trim().toLowerCase();
+    const ok = raw === a.toLowerCase();
+    state.logicScore = ok ? 1 : 0.3;
+    status.textContent = ok ? 'Correct' : 'Wrong';
+    status.style.color = ok ? 'var(--success)' : 'var(--text-muted)';
+    overlay.remove();
+    recomputeScore();
+    brainly.say(ok ? brainly.pick(brainly.lines.testGood) : brainly.pick(brainly.lines.testBad));
+  };
+}
+
+// ---------- Color Match (Stroop) ----------
+function runColorMatchTest() {
+  const status = document.getElementById('colorMatchStatus');
+  status.textContent = 'Match word & color…';
+  const words = ['RED','BLUE','GREEN','YELLOW'];
+  const colors = { RED: '#dc2626', BLUE: '#2563eb', GREEN: '#22c55e', YELLOW: '#eab308' };
+  let score = 0, total = 0, start = 0;
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:#0a0a0b;display:flex;align-items:center;justify-content:center;z-index:9999;flex-direction:column;';
+  function showTrial() {
+    const match = Math.random() < 0.5;
+    let word = words[Math.floor(Math.random() * words.length)];
+    let color = match ? word : words.filter(w => w !== word)[Math.floor(Math.random() * 3)];
+    overlay.innerHTML = '<p style="color:#a1a1aa;margin-bottom:12px;">Tap when the WORD and COLOR match</p><p id="cmWord" style="font-size:32px;font-weight:800;cursor:pointer;">' + word + '</p>';
+    const el = document.getElementById('cmWord');
+    el.style.color = colors[color];
+    total++;
+    if (total > 8) {
+      const ratio = score / 8;
+      state.colorMatchScore = ratio;
+      status.textContent = score + '/8 correct';
+      status.style.color = ratio >= 0.7 ? 'var(--success)' : 'var(--text-muted)';
+      overlay.remove();
+      recomputeScore();
+      brainly.say(ratio >= 0.75 ? brainly.pick(brainly.lines.testGood) : brainly.pick(brainly.lines.testBad));
+      return;
+    }
+    el.onclick = () => {
+      if (match) score++;
+      showTrial();
+    };
+  }
+  overlay.innerHTML = '<p style="color:#a1a1aa;">Match word meaning and ink color. 8 rounds.</p><button class="btn-main" style="margin-top:12px;" id="cmStart">Start</button>';
+  overlay.querySelector('#cmStart').onclick = () => { start = 1; showTrial(); };
+  document.body.appendChild(overlay);
+}
+
+// ---------- Sequence Tap ----------
+function runSequenceTapTest() {
+  const status = document.getElementById('sequenceTapStatus');
+  status.textContent = 'Repeat the sequence…';
+  const positions = [0,1,2,3];
+  const len = 4 + Math.floor(Math.random() * 2);
+  let seq = [];
+  for (let i = 0; i < len; i++) seq.push(positions[Math.floor(Math.random() * 4)]);
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:#0a0a0b;display:flex;align-items:center;justify-content:center;z-index:9999;';
+  overlay.innerHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:24px;"><div id="sq0" class="sq-box" data-i="0"></div><div id="sq1" class="sq-box" data-i="1"></div><div id="sq2" class="sq-box" data-i="2"></div><div id="sq3" class="sq-box" data-i="3"></div></div>';
+  const boxStyle = 'width:80px;height:80px;border-radius:12px;border:2px solid #27272a;background:#18181b;';
+  [0,1,2,3].forEach(i => {
+    const b = overlay.querySelector('#sq' + i);
+    b.style.cssText = boxStyle;
+    b.setAttribute('data-i', i);
+  });
+  document.body.appendChild(overlay);
+  let step = 0;
+  function flashSequence() {
+    seq.forEach((idx, i) => {
+      setTimeout(() => {
+        const box = overlay.querySelector('#sq' + idx);
+        box.style.background = 'var(--accent)';
+        setTimeout(() => { box.style.background = '#18181b'; }, 400);
+      }, i * 500);
+    });
+    setTimeout(() => {
+      overlay.querySelectorAll('.sq-box').forEach(b => {
+        b.style.background = '#18181b';
+        b.onclick = () => {
+          const expected = seq[step];
+          if (parseInt(b.getAttribute('data-i'), 10) === expected) {
+            step++;
+            if (step === seq.length) {
+              const ratio = 0.5 + (len / 10);
+              state.sequenceTapScore = Math.min(1, ratio);
+              status.textContent = 'Correct sequence!';
+              status.style.color = 'var(--success)';
+              overlay.remove();
+              recomputeScore();
+              brainly.say(brainly.pick(brainly.lines.testGood));
+            }
+          } else {
+            state.sequenceTapScore = step / seq.length * 0.8;
+            status.textContent = 'Wrong. ' + step + '/' + seq.length;
+            status.style.color = 'var(--text-muted)';
+            overlay.remove();
+            recomputeScore();
+            brainly.say(brainly.pick(brainly.lines.testBad));
+          }
+        };
+      });
+    }, seq.length * 500 + 300);
+  }
+  setTimeout(flashSequence, 800);
+}
+
+// ---------- Word Scramble ----------
+function runWordScrambleTest() {
+  const status = document.getElementById('wordScrambleStatus');
+  const words = ['BRAIN','LOGIC','QUICK','SMART','FOCUS','TRIVIA','SCORE','NEURON'];
+  const word = words[Math.floor(Math.random() * words.length)];
+  const shuffled = word.split('').sort(() => Math.random() - 0.5).join('');
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:#0a0a0b;display:flex;align-items:center;justify-content:center;z-index:9999;';
+  overlay.innerHTML = '<div style="text-align:center;"><p class="mini-label">Unscramble in 10 seconds</p><p id="wsWord" style="font-size:28px;letter-spacing:0.2em;margin:16px 0;">' + shuffled + '</p><input id="wsInput" type="text" placeholder="Answer" style="padding:10px 14px;border-radius:8px;border:1px solid #27272a;background:#111;color:#fafafa;font-size:16px;text-align:center;width:180px;"><br><button id="wsSubmit" class="btn-main" style="margin-top:12px;">Submit</button></div>';
+  document.body.appendChild(overlay);
+  document.getElementById('wsInput').focus();
+  const start = performance.now();
+  overlay.querySelector('#wsSubmit').onclick = () => {
+    const ans = document.getElementById('wsInput').value.trim().toUpperCase();
+    const elapsed = (performance.now() - start) / 1000;
+    const ok = ans === word;
+    state.wordScrambleScore = ok ? (elapsed < 6 ? 1 : 0.8) : 0.2;
+    status.textContent = ok ? 'Correct in ' + elapsed.toFixed(1) + 's' : 'Wrong';
+    status.style.color = ok ? 'var(--success)' : 'var(--text-muted)';
+    overlay.remove();
+    recomputeScore();
+    brainly.say(ok ? brainly.pick(brainly.lines.testGood) : brainly.pick(brainly.lines.testBad));
+  };
+}
+
+// ---------- Gauntlet (expanded pool) ----------
+const gauntletQuestions = [
+  { q: "Which planet has the most moons?", choices: ["Jupiter", "Saturn", "Neptune", "Mars"], correct: 1, category: "Science" },
+  { q: "What year did the first iPhone launch?", choices: ["2005", "2007", "2009", "2011"], correct: 1, category: "Tech" },
+  { q: "Solve: 7 × 8 − 12 = ?", choices: ["44", "52", "56", "68"], correct: 0, category: "Math" },
+  { q: "Who wrote '1984'?", choices: ["George Orwell", "Aldous Huxley", "Ray Bradbury", "Tolkien"], correct: 0, category: "Literature" },
+  { q: "Capital of Canada?", choices: ["Toronto", "Vancouver", "Ottawa", "Montreal"], correct: 2, category: "Geography" },
+  { q: "Organ that detoxifies chemicals?", choices: ["Liver", "Kidney", "Lungs", "Spleen"], correct: 0, category: "Medicine" },
+  { q: "Who wrote 'The Wealth of Nations'?", choices: ["Keynes", "Adam Smith", "Friedman", "Marx"], correct: 1, category: "Economics" },
+  { q: "Points for a shot beyond the arc in basketball?", choices: ["2", "3", "4", "1"], correct: 1, category: "Sports" },
+  { q: "Who released 'Thriller'?", choices: ["Prince", "Michael Jackson", "Madonna", "Stevie Wonder"], correct: 1, category: "Music" },
+  { q: "Metal liquid at room temperature?", choices: ["Mercury", "Aluminum", "Sodium", "Zinc"], correct: 0, category: "Science" },
+  { q: "Largest ocean?", choices: ["Atlantic", "Indian", "Arctic", "Pacific"], correct: 3, category: "Geography" },
+  { q: "How many continents?", choices: ["5", "6", "7", "8"], correct: 2, category: "Geography" },
+  { q: "Speed of light (approx) in m/s?", choices: ["300,000", "150,000", "500,000", "1 million"], correct: 0, category: "Science" },
+  { q: "Chemical symbol for gold?", choices: ["Go", "Gd", "Au", "Ag"], correct: 2, category: "Science" },
+  { q: "Who painted the Mona Lisa?", choices: ["Van Gogh", "Picasso", "Leonardo da Vinci", "Rembrandt"], correct: 2, category: "Art" },
+  { q: "Smallest prime number?", choices: ["0", "1", "2", "3"], correct: 2, category: "Math" },
+  { q: "How many strings on a standard guitar?", choices: ["4", "6", "8", "12"], correct: 1, category: "Music" },
+  { q: "Which is a programming language?", choices: ["HTML", "Python", "CSS", "JSON"], correct: 1, category: "Tech" },
+  { q: "Napoleon was from which country?", choices: ["Italy", "Spain", "France", "Germany"], correct: 2, category: "History" },
+  { q: "What is H2O?", choices: ["Salt", "Water", "Sugar", "Acid"], correct: 1, category: "Science" },
+  { q: "Who developed the theory of relativity?", choices: ["Newton", "Einstein", "Hawking", "Bohr"], correct: 1, category: "Science" },
+  { q: "Capital of Japan?", choices: ["Osaka", "Kyoto", "Tokyo", "Hiroshima"], correct: 2, category: "Geography" },
+  { q: "In what year did WWII end?", choices: ["1943", "1944", "1945", "1946"], correct: 2, category: "History" },
+  { q: "Which planet is closest to the Sun?", choices: ["Venus", "Mercury", "Mars", "Earth"], correct: 1, category: "Science" },
+  { q: "Square root of 144?", choices: ["10", "11", "12", "14"], correct: 2, category: "Math" },
+  { q: "Author of 'Romeo and Juliet'?", choices: ["Dickens", "Shakespeare", "Austen", "Hemingway"], correct: 1, category: "Literature" },
+  { q: "How many sides does a hexagon have?", choices: ["5", "6", "7", "8"], correct: 1, category: "Math" },
+  { q: "Which country has the most people?", choices: ["India", "USA", "China", "Indonesia"], correct: 2, category: "Geography" },
+  { q: "What does CPU stand for?", choices: ["Central Processing Unit", "Computer Personal Unit", "Core Program Utility", "Central Program Unit"], correct: 0, category: "Tech" },
+  { q: "Primary gas in Earth's atmosphere?", choices: ["Oxygen", "Carbon dioxide", "Nitrogen", "Hydrogen"], correct: 2, category: "Science" },
+  { q: "In which sport is the Stanley Cup awarded?", choices: ["Soccer", "Basketball", "Hockey", "Baseball"], correct: 2, category: "Sports" },
+  { q: "What is 15% of 200?", choices: ["20", "25", "30", "35"], correct: 2, category: "Math" },
+  { q: "Which language has the most native speakers?", choices: ["English", "Spanish", "Mandarin Chinese", "Hindi"], correct: 2, category: "Geography" },
+  { q: "Who wrote 'Hamlet'?", choices: ["Marlowe", "Shakespeare", "Milton", "Chaucer"], correct: 1, category: "Literature" },
+  { q: "What is the largest mammal?", choices: ["Elephant", "Blue whale", "Giraffe", "Polar bear"], correct: 1, category: "Science" },
+  { q: "How many legs does a spider have?", choices: ["6", "8", "10", "12"], correct: 1, category: "Science" },
+  { q: "Capital of Australia?", choices: ["Sydney", "Melbourne", "Canberra", "Perth"], correct: 2, category: "Geography" },
+  { q: "Which element has atomic number 1?", choices: ["Helium", "Hydrogen", "Carbon", "Oxygen"], correct: 1, category: "Science" },
+  { q: "In chess, which piece moves in an L?", choices: ["Bishop", "Rook", "Knight", "Pawn"], correct: 2, category: "Games" },
+  { q: "What is the freezing point of water in Fahrenheit?", choices: ["0", "32", "100", "212"], correct: 1, category: "Science" },
+  { q: "Who invented the telephone?", choices: ["Edison", "Bell", "Tesla", "Marconi"], correct: 1, category: "History" },
+  { q: "How many cards in a standard deck?", choices: ["48", "52", "54", "56"], correct: 1, category: "Games" },
+  { q: "Which country gave the Statue of Liberty to the USA?", choices: ["UK", "Spain", "France", "Italy"], correct: 2, category: "History" },
+  { q: "What is the longest river?", choices: ["Amazon", "Nile", "Mississippi", "Yangtze"], correct: 1, category: "Geography" },
+  { q: "Who painted 'Starry Night'?", choices: ["Monet", "Van Gogh", "Cézanne", "Renoir"], correct: 1, category: "Art" },
+  { q: "How many bones in the adult human body?", choices: ["186", "206", "226", "246"], correct: 1, category: "Medicine" },
+  { q: "What is 2^10?", choices: ["512", "1024", "2048", "4096"], correct: 1, category: "Math" },
+  { q: "Which planet is known as the Red Planet?", choices: ["Venus", "Jupiter", "Mars", "Saturn"], correct: 2, category: "Science" },
+  { q: "In what year did man first land on the Moon?", choices: ["1967", "1969", "1971", "1973"], correct: 1, category: "History" },
+  { q: "What is the main ingredient in guacamole?", choices: ["Tomato", "Avocado", "Lime", "Onion"], correct: 1, category: "Trivia" },
+  { q: "Which country invented tea?", choices: ["India", "Japan", "China", "UK"], correct: 2, category: "Trivia" },
+  { q: "How many time zones in the USA (continental)?", choices: ["3", "4", "5", "6"], correct: 1, category: "Geography" },
+  { q: "What does 'www' stand for?", choices: ["World Wide Web", "World Web Wide", "Wide World Web", "Web World Wide"], correct: 0, category: "Tech" }
+];
+
+function resetGauntlet(soft) {
+  state.gauntlet.active = false;
+  state.gauntlet.strikes = 0;
+  state.gauntlet.correct = 0;
+  state.gauntlet.wrong = 0;
+  state.gauntlet.usedIndices = new Set();
+  if (!soft) state.gauntletDelta = 0;
+  updateGauntletMeta();
+  renderStrikes();
+  document.getElementById('gauntletBody').innerHTML = '<p class="mini-main">Hit Start Gauntlet to begin.</p>';
+  if (!soft) recomputeScore();
+}
+
+function renderStrikes() {
+  document.querySelectorAll('#strikeIndicator .strike-dot').forEach((s, i) => s.classList.toggle('active', i < state.gauntlet.strikes));
+}
+
+function updateGauntletMeta() {
+  document.getElementById('gauntletMeta').textContent = state.gauntlet.correct + ' correct · ' + state.gauntlet.wrong + ' wrong · Impact: ' + (state.gauntletDelta >= 0 ? '+' : '') + state.gauntletDelta;
+}
+
+function startGauntlet() {
+  state.gauntlet.active = true;
+  state.gauntlet.strikes = 0;
+  state.gauntlet.correct = 0;
+  state.gauntlet.wrong = 0;
+  state.gauntlet.usedIndices = new Set();
+  state.gauntletDelta = 0;
+  renderStrikes();
+  brainly.say(brainly.pick(brainly.lines.vibe));
+  nextGauntletQuestion();
+}
+
+function nextGauntletQuestion() {
+  if (!state.gauntlet.active) return;
+  if (state.gauntlet.usedIndices.size >= gauntletQuestions.length) {
+    endGauntlet("You cleared the whole pool. Nicely done.");
+    return;
+  }
+  let idx;
+  do { idx = Math.floor(Math.random() * gauntletQuestions.length); } while (state.gauntlet.usedIndices.has(idx));
+  state.gauntlet.usedIndices.add(idx);
+  state.gauntlet.questionIndex = idx;
+  const q = gauntletQuestions[idx];
+  const body = document.getElementById('gauntletBody');
+  body.innerHTML = '<div class="gauntlet-question">' + q.q + '</div><div class="gauntlet-meta">' + q.category + '</div><div class="choice-row">' + q.choices.map((c, i) => '<button class="choice-btn" data-idx="' + i + '">' + c + '</button>').join('') + '</div>';
+  const start = performance.now();
+  body.querySelectorAll('.choice-btn').forEach(btn => {
+    btn.onclick = () => handleGauntletAnswer(parseInt(btn.getAttribute('data-idx'), 10), (performance.now() - start) / 1000);
+  });
+}
+
+function handleGauntletAnswer(choice, elapsed) {
+  if (!state.gauntlet.active) return;
+  const q = gauntletQuestions[state.gauntlet.questionIndex];
+  const correct = choice === q.correct;
+  let delta = correct ? (8 + (elapsed < 6 ? 4 : elapsed < 10 ? 2 : 0)) : -10;
+  if (!correct) {
+    state.gauntlet.strikes++;
+    brainly.say(brainly.pick(brainly.lines.gauntletStrike));
+  }
+  state.gauntlet.correct += correct ? 1 : 0;
+  state.gauntlet.wrong += correct ? 0 : 1;
+  state.gauntletDelta += delta;
+  renderStrikes();
+  updateGauntletMeta();
+  recomputeScore();
+  document.getElementById('gauntletBody').innerHTML = '<p class="gauntlet-question">' + (correct ? 'Correct' : 'Wrong') + ' (' + elapsed.toFixed(1) + 's)</p><p class="gauntlet-meta">Impact: ' + (delta >= 0 ? '+' : '') + delta + '</p>';
+  if (state.gauntlet.strikes >= 3) setTimeout(() => endGauntlet("3 strikes. Gauntlet over. Save your score and try again later."), 700);
+  else setTimeout(nextGauntletQuestion, 700);
+}
+
+function endGauntlet(msg) {
+  state.gauntlet.active = false;
+  updateGauntletMeta();
+  document.getElementById('gauntletBody').innerHTML = '<p class="gauntlet-question">' + msg + '</p><p class="gauntlet-meta">' + state.gauntlet.correct + ' correct · ' + state.gauntlet.wrong + ' wrong · Total impact ' + (state.gauntletDelta >= 0 ? '+' : '') + state.gauntletDelta + '</p>';
+  brainly.say(brainly.pick(brainly.lines.gauntletWin));
+}
+
+function initApp() {
+  loadHistory();
+  newDay();
+  updatePlusUI();
+  const user = JSON.parse(localStorage.getItem(AUTH_KEY) || '{}');
+  brainly.say(user.user ? "Hey " + user.user + ". " + brainly.pick(brainly.lines.welcome) : brainly.pick(brainly.lines.welcome));
+  document.getElementById('newDayBtn').onclick = newDay;
+  document.getElementById('saveSnapshotBtn').onclick = saveSnapshot;
+  document.getElementById('reactionBtn').onclick = runReactionTest;
+  document.getElementById('memoryBtn').onclick = runMemoryTest;
+  document.getElementById('logicBtn').onclick = runLogicTest;
+  document.getElementById('colorMatchBtn').onclick = runColorMatchTest;
+  document.getElementById('sequenceTapBtn').onclick = runSequenceTapTest;
+  document.getElementById('wordScrambleBtn').onclick = runWordScrambleTest;
+  document.getElementById('startGauntletBtn').onclick = startGauntlet;
+  document.getElementById('resetGauntletBtn').onclick = () => resetGauntlet(false);
+
+  var onboardingEl = document.getElementById('onboardingOverlay');
+  if (onboardingEl && !localStorage.getItem(ONBOARDING_KEY)) onboardingEl.classList.remove('hidden');
+  document.getElementById('onboardingDone').onclick = function() {
+    var o = document.getElementById('onboardingOverlay');
+    if (o) o.classList.add('hidden');
+    localStorage.setItem(ONBOARDING_KEY, '1');
+  };
+
+  document.getElementById('subscribePlusBtn').onclick = () => document.getElementById('paywallOverlay').classList.remove('hidden');
+  document.getElementById('paywallCancel').onclick = () => document.getElementById('paywallOverlay').classList.add('hidden');
+  document.getElementById('paywallConfirm').onclick = () => {
+    const link = STRIPE_PLUS_PAYMENT_LINK;
+    const isRealStripeLink = link && link.indexOf('stripe.com') !== -1 && link.indexOf('_xxx') === -1 && link.length > 30;
+    if (isRealStripeLink) {
+      const sep = link.indexOf('?') >= 0 ? '&' : '?';
+      const success = SUCCESS_URL ? sep + 'success_url=' + encodeURIComponent(SUCCESS_URL) : '';
+      window.location.href = link + success;
+    } else {
+      setPlusActive(true);
+      updatePlusUI();
+      document.getElementById('paywallOverlay').classList.add('hidden');
+      document.querySelector('[data-page="plus"]').click();
+      brainly.say("Demo: Plus activated. For production, add your Stripe Payment Link in the code.", false);
+    }
+  };
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function() {});
+  }
+}
+
+const saved = localStorage.getItem(AUTH_KEY);
+if (saved) {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('loadingScreen').classList.remove('hidden');
+  setTimeout(() => {
+    document.getElementById('loadingScreen').classList.add('hidden');
+    document.getElementById('appShell').classList.add('visible');
+    initApp();
+  }, 1800);
+}
+</script>
+</body>
+</html>
